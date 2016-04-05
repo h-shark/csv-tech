@@ -42,11 +42,14 @@ var grepCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		config := getConfigs(cmd)
 		files := getFileList(args)
+		if len(files) > 1 {
+			checkError(fmt.Errorf("no more than one file should be given"))
+		}
 		runtime.GOMAXPROCS(config.NumCPUs)
 
-		fields, colnames, needParseHeaderRow := parseFields(cmd, "key", "no-header-row")
+		fields, colnames, needParseHeaderRow := parseFields(cmd, "field", "no-header-row")
 		if len(fields) > 1 || len(colnames) > 1 {
-			checkError(fmt.Errorf("only single key supported"))
+			checkError(fmt.Errorf("only single key field supported"))
 		}
 
 		patterns := getFlagStringSlice(cmd, "pattern")
@@ -109,7 +112,7 @@ var grepCmd = &cobra.Command{
 		defer outfh.Close()
 
 		writer := csv.NewWriter(outfh)
-		if config.OutTabs {
+		if config.OutTabs || config.Tabs {
 			writer.Comma = '\t'
 		} else {
 			writer.Comma = config.OutDelimiter
@@ -217,9 +220,9 @@ var grepCmd = &cobra.Command{
 
 func init() {
 	RootCmd.AddCommand(grepCmd)
-	grepCmd.Flags().StringP("key", "k", "1", `key field, column name or index`)
+	grepCmd.Flags().StringP("field", "f", "1", `key field, column name or index`)
 	grepCmd.Flags().StringSliceP("pattern", "p", []string{""}, `query pattern (multiple values supported)`)
-	grepCmd.Flags().StringP("pattern-file", "f", "", `pattern files (could also be CSV format)`)
+	grepCmd.Flags().StringP("pattern-file", "P", "", `pattern files (could also be CSV format)`)
 	grepCmd.Flags().BoolP("ignore-case", "i", false, `ignore case`)
 	grepCmd.Flags().BoolP("use-regexp", "r", false, `patterns are regular expression`)
 	grepCmd.Flags().BoolP("invert", "v", false, `invert match`)
