@@ -47,7 +47,7 @@ var cutCmd = &cobra.Command{
 
 		printNames := getFlagBool(cmd, "colnames")
 		if printNames && config.NoHeaderRow {
-			checkError(fmt.Errorf("flag -n (--colnames) and -T (--no-header-row) should not given both"))
+			checkError(fmt.Errorf("flag -n (--colnames) and -H (--no-header-row) should not given both"))
 		}
 
 		fieldStr := getFlagString(cmd, "fields")
