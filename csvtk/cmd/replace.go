@@ -30,7 +30,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// replaceCmd represents the seq command
+// replaceCmd represents the replace command
 var replaceCmd = &cobra.Command{
 	Use:   "replace",
 	Short: "replace data of selected fields by regular expression",
