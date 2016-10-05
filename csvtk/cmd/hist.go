@@ -61,7 +61,7 @@ var histCmd = &cobra.Command{
 			plotConfig.ylab = "Count"
 		}
 		if config.OutFile == "-" {
-			config.OutFile = "hist.png"
+			config.OutFile = "histogram.png"
 		}
 		if plotConfig.title == "" {
 			plotConfig.title = "Histogram"
@@ -83,9 +83,9 @@ var histCmd = &cobra.Command{
 			f, err = strconv.ParseFloat(d[0], 64)
 			if err != nil {
 				if len(headerRow) > 0 {
-					checkError(fmt.Errorf("fail to parse float: %s at column %s", d[0], headerRow[0]))
+					checkError(fmt.Errorf("fail to parse data: %s at column: %s. please choose the right column by flag -f (--data-field)", d[0], headerRow[0]))
 				} else {
-					checkError(fmt.Errorf("fail to parse float: %s at column %d", d[0], fields[0]))
+					checkError(fmt.Errorf("fail to parse data: %s at column: %d. please choose the right column by flag -f (--data-field)", d[0], fields[0]))
 				}
 			}
 			v[i] = f
