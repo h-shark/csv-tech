@@ -41,6 +41,10 @@ var uniqCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		config := getConfigs(cmd)
 		files := getFileList(args)
+		if len(files) > 1 {
+			checkError(fmt.Errorf("no more than one file should be given"))
+		}
+
 		runtime.GOMAXPROCS(config.NumCPUs)
 
 		fieldStr := getFlagString(cmd, "fields")
@@ -76,102 +80,101 @@ var uniqCmd = &cobra.Command{
 
 		keysMaps := make(map[string]struct{}, 10000)
 
-		for _, file := range files {
-			csvReader, err := newCSVReaderByConfig(config, file)
-			checkError(err)
-			csvReader.Run()
+		file := files[0]
+		csvReader, err := newCSVReaderByConfig(config, file)
+		checkError(err)
+		csvReader.Run()
 
-			parseHeaderRow := needParseHeaderRow // parsing header row
-			var colnames2fileds map[string]int   // column name -> field
-			var colnamesMap map[string]*regexp.Regexp
-			var HeaderRow []string
+		parseHeaderRow := needParseHeaderRow // parsing header row
+		var colnames2fileds map[string]int   // column name -> field
+		var colnamesMap map[string]*regexp.Regexp
+		var HeaderRow []string
 
-			checkFields := true
-			var items []string
-			var key string
+		checkFields := true
+		var items []string
+		var key string
 
-			for chunk := range csvReader.Ch {
-				checkError(chunk.Err)
+		for chunk := range csvReader.Ch {
+			checkError(chunk.Err)
 
-				for _, record := range chunk.Data {
-					if parseHeaderRow { // parsing header row
-						colnames2fileds = make(map[string]int, len(record))
-						for i, col := range record {
-							colnames2fileds[col] = i + 1
+			for _, record := range chunk.Data {
+				if parseHeaderRow { // parsing header row
+					colnames2fileds = make(map[string]int, len(record))
+					for i, col := range record {
+						colnames2fileds[col] = i + 1
+					}
+					colnamesMap = make(map[string]*regexp.Regexp, len(colnames))
+					for _, col := range colnames {
+						if negativeFields {
+							colnamesMap[col[1:]] = fuzzyField2Regexp(col[1:])
+						} else {
+							colnamesMap[col] = fuzzyField2Regexp(col)
 						}
-						colnamesMap = make(map[string]*regexp.Regexp, len(colnames))
-						for _, col := range colnames {
-							if negativeFields {
-								colnamesMap[col[1:]] = fuzzyField2Regexp(col[1:])
-							} else {
-								colnamesMap[col] = fuzzyField2Regexp(col)
-							}
-						}
+					}
 
-						if len(fields) == 0 { // user gives the colnames
-							fields = []int{}
-							for _, col := range record {
-								var ok bool
-								if fuzzyFields {
-									for _, re := range colnamesMap {
-										if re.MatchString(col) {
-											ok = true
-											break
-										}
+					if len(fields) == 0 { // user gives the colnames
+						fields = []int{}
+						for _, col := range record {
+							var ok bool
+							if fuzzyFields {
+								for _, re := range colnamesMap {
+									if re.MatchString(col) {
+										ok = true
+										break
 									}
-								} else {
-									_, ok = colnamesMap[col]
-								}
-								if ok {
-									fields = append(fields, colnames2fileds[col])
-								}
-							}
-						}
-
-						fieldsMap = make(map[int]struct{}, len(fields))
-						for _, f := range fields {
-							fieldsMap[f] = struct{}{}
-						}
-
-						parseHeaderRow = false
-						HeaderRow = record
-						checkError(writer.Write(HeaderRow))
-						continue
-					}
-					if checkFields {
-						fields2 := []int{}
-						for f := range record {
-							_, ok := fieldsMap[f+1]
-							if negativeFields {
-								if !ok {
-									fields2 = append(fields2, f+1)
 								}
 							} else {
-								if ok {
-									fields2 = append(fields2, f+1)
-								}
+								_, ok = colnamesMap[col]
+							}
+							if ok {
+								fields = append(fields, colnames2fileds[col])
 							}
 						}
-						fields = fields2
-						if len(fields) == 0 {
-							checkError(fmt.Errorf("no fields matched in file: %s", file))
-						}
-						items = make([]string, len(fields))
-
-						checkFields = false
 					}
 
-					for i, f := range fields {
-						items[i] = record[f-1]
+					fieldsMap = make(map[int]struct{}, len(fields))
+					for _, f := range fields {
+						fieldsMap[f] = struct{}{}
 					}
 
-					key = strings.Join(items, "__")
-					if _, ok := keysMaps[key]; ok {
-						continue
-					}
-					keysMaps[key] = struct{}{}
-					checkError(writer.Write(record))
+					parseHeaderRow = false
+					HeaderRow = record
+					checkError(writer.Write(HeaderRow))
+					continue
 				}
+				if checkFields {
+					fields2 := []int{}
+					for f := range record {
+						_, ok := fieldsMap[f+1]
+						if negativeFields {
+							if !ok {
+								fields2 = append(fields2, f+1)
+							}
+						} else {
+							if ok {
+								fields2 = append(fields2, f+1)
+							}
+						}
+					}
+					fields = fields2
+					if len(fields) == 0 {
+						checkError(fmt.Errorf("no fields matched in file: %s", file))
+					}
+					items = make([]string, len(fields))
+
+					checkFields = false
+				}
+
+				for i, f := range fields {
+					items[i] = record[f-1]
+				}
+
+				key = strings.Join(items, "_shenwei356_")
+				if _, ok := keysMaps[key]; ok {
+					continue
+				}
+				keysMaps[key] = struct{}{}
+				checkError(writer.Write(record))
 			}
 		}
 		writer.Flush()
