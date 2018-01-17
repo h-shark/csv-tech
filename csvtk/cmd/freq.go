@@ -59,6 +59,8 @@ var freqCmd = &cobra.Command{
 		}
 		fields, colnames, negativeFields, needParseHeaderRow := parseFields(cmd, fieldStr, config.NoHeaderRow)
 		var fieldsMap map[int]struct{}
+		var fieldsOrder map[int]int      // for set the order of fields
+		var colnamesOrder map[string]int // for set the order of fields
 		if len(fields) > 0 {
 			fields2 := make([]int, len(fields))
 			fieldsMap = make(map[int]struct{}, len(fields))
@@ -72,6 +74,18 @@ var freqCmd = &cobra.Command{
 				}
 			}
 			fields = fields2
+
+			if !negativeFields {
+				fieldsOrder = make(map[int]int, len(fields))
+				i := 0
+				for _, f := range fields {
+					fieldsOrder[f] = i
+					i++
+				}
+			}
+		} else {
+			fieldsOrder = make(map[int]int, len(colnames))
+			colnamesOrder = make(map[string]int, len(colnames))
 		}
 
 		fuzzyFields := getFlagBool(cmd, "fuzzy-fields")
@@ -88,6 +102,7 @@ var freqCmd = &cobra.Command{
 		}
 
 		counter := make(map[string]int, 10000)
+		orders := make(map[string]int, 10000)
 
 		file := files[0]
 		csvReader, err := newCSVReaderByConfig(config, file)
@@ -102,6 +117,7 @@ var freqCmd = &cobra.Command{
 		checkFields := true
 		var items []string
 		var key string
+		var N int
 
 		printMetaLine := true
 		for chunk := range csvReader.Ch {
@@ -113,12 +129,14 @@ var freqCmd = &cobra.Command{
 			}
 
 			for _, record := range chunk.Data {
+				N++
 				if parseHeaderRow { // parsing header row
 					colnames2fileds = make(map[string]int, len(record))
 					for i, col := range record {
 						colnames2fileds[col] = i + 1
 					}
 					colnamesMap = make(map[string]*regexp.Regexp, len(colnames))
+					i := 0
 					for _, col := range colnames {
 						if !fuzzyFields {
 							if negativeFields {
@@ -135,6 +153,8 @@ var freqCmd = &cobra.Command{
 							colnamesMap[col[1:]] = fuzzyField2Regexp(col[1:])
 						} else {
 							colnamesMap[col] = fuzzyField2Regexp(col)
+							colnamesOrder[col] = i
+							i++
 						}
 					}
 
@@ -188,6 +208,17 @@ var freqCmd = &cobra.Command{
 					if len(fields) == 0 {
 						checkError(fmt.Errorf("no fields matched in file: %s", file))
 					}
+
+					// sort fields
+					orderedFieldss := make([]orderedField, len(fields))
+					for i, f := range fields {
+						orderedFieldss[i] = orderedField{field: f, order: fieldsOrder[f]}
+					}
+					sort.Sort(orderedFields(orderedFieldss))
+					for i, of := range orderedFieldss {
+						fields[i] = of.field
+					}
+
 					items = make([]string, len(fields))
 
 					checkFields = false
@@ -205,6 +236,7 @@ var freqCmd = &cobra.Command{
 
 				key = strings.Join(items, "_shenwei356_")
 				counter[key]++
+				orders[key] = N
 			}
 		}
 
@@ -244,9 +276,10 @@ var freqCmd = &cobra.Command{
 				checkError(writer.Write(items))
 			}
 		} else {
-			for key, count := range counter {
-				items = strings.Split(key, "_shenwei356_")
-				items = append(items, strconv.Itoa(count))
+			orderedKey := stringutil.SortCountOfString(orders, false)
+			for _, o := range orderedKey {
+				items = strings.Split(o.Key, "_shenwei356_")
+				items = append(items, strconv.Itoa(counter[o.Key]))
 				checkError(writer.Write(items))
 			}
 		}
