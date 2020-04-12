@@ -54,7 +54,7 @@ var mutateCmd = &cobra.Command{
 
 		name := getFlagString(cmd, "name")
 		if !config.NoHeaderRow && name == "" {
-			checkError(fmt.Errorf("falg -n (--name) needed"))
+			checkError(fmt.Errorf("flag -n (--name) needed"))
 		}
 
 		p := pattern
@@ -63,6 +63,8 @@ var mutateCmd = &cobra.Command{
 		}
 		patternRegexp, err := regexp.Compile(p)
 		checkError(err)
+
+		remove := getFlagBool(cmd, "remove")
 
 		fieldStr := getFlagString(cmd, "fields")
 		if fieldStr == "" {
@@ -212,9 +214,18 @@ var mutateCmd = &cobra.Command{
 						checkFields = false
 					}
 
-					record2 = record
+					if remove {
+						record2 = make([]string, 0, len(record))
+						for f := range record {
+							if _, ok := fieldsMap[f+1]; !ok {
+								record2 = append(record2, record[f])
+							}
+						}
+					} else {
+						record2 = record
+					}
 					for f := range record {
-						record2[f] = record[f]
+						// record2[f] = record[f]
 						if _, ok := fieldsMap[f+1]; ok {
 							if handleHeaderRow {
 								record2 = append(record2, name)
@@ -252,4 +263,5 @@ func init() {
 	mutateCmd.Flags().StringP("name", "n", "", `new column name`)
 	mutateCmd.Flags().BoolP("ignore-case", "i", false, "ignore case")
 	mutateCmd.Flags().BoolP("na", "", false, "for unmatched data, use blank instead of original data")
+	mutateCmd.Flags().BoolP("remove", "R", false, `remove input column`)
 }
