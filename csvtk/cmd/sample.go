@@ -88,15 +88,17 @@ var sampleCmd = &cobra.Command{
 				ShowRowNumber: printLineNumber || config.ShowRowNumber,
 			})
 
-			isHeaderLine := !config.NoHeaderRow
+			checkFirstLine := true
 			for record := range csvReader.Ch {
 				if record.Err != nil {
 					checkError(record.Err)
 				}
 
-				if isHeaderLine {
-					checkError(writer.Write(record.Selected))
-					isHeaderLine = false
+				if checkFirstLine {
+					if !config.NoHeaderRow || record.IsHeaderRow { // do not replace head line
+						checkError(writer.Write(record.Selected))
+					}
+					checkFirstLine = false
 					continue
 				}
 
