@@ -96,6 +96,8 @@ var renameCmd = &cobra.Command{
 				}
 
 				if checkFirstLine {
+					checkFirstLine = false
+
 					if !config.NoHeaderRow || record.IsHeaderRow {
 						if len(record.Fields) != len(names) {
 							checkError(fmt.Errorf("number of selected fields (%d) is not equal to number of names (%d)", len(record.Fields), len(names)))
@@ -105,9 +107,8 @@ var renameCmd = &cobra.Command{
 						}
 
 						checkError(writer.Write(record.All))
+						continue
 					}
-					checkFirstLine = false
-					continue
 				}
 
 				checkError(writer.Write(record.All))

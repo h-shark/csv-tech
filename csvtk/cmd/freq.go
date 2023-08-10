@@ -109,11 +109,11 @@ var freqCmd = &cobra.Command{
 			}
 
 			if checkFirstLine {
+				checkFirstLine = false
 				if !config.NoHeaderRow || record.IsHeaderRow {
 					checkError(writer.Write(append(record.Selected, "frequency")))
+					continue
 				}
-				checkFirstLine = false
-				continue
 			}
 
 			N++
